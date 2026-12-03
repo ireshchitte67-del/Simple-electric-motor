@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3D Virtual Simple Electric Motor</title>
+<style>
+:root{--bg:#101722;--panel:#192536;--ink:#edf4ff;--muted:#a9b8cc;--accent:#61d6c5;--gold:#f3c66b}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 50% 0,#26374b,#101722 65%);color:var(--ink);font:15px system-ui,Segoe UI,Arial}
+header{padding:18px 22px 10px;max-width:1200px;margin:auto}h1{margin:0;font-size:clamp(22px,3vw,32px)}header p{margin:6px 0;color:var(--muted)}
+main{max-width:1200px;margin:auto;padding:10px 18px 26px;display:grid;grid-template-columns:minmax(0,1.7fr) minmax(280px,.8fr);gap:16px}
+.viewer,.panel{background:rgba(25,37,54,.94);border:1px solid #35475f;border-radius:16px;overflow:hidden;box-shadow:0 12px 36px #0005}
+#stage{height:590px;position:relative;background:linear-gradient(#172536,#0d1520)}
+#stage canvas{display:block;width:100%;height:100%}
+.hint{position:absolute;left:14px;bottom:12px;color:#d3deeb;background:#0b1420c9;padding:8px 11px;border-radius:9px;font-size:12px;pointer-events:none}
+.panel{padding:17px;display:flex;flex-direction:column;gap:14px}
+h2{font-size:17px;margin:0 0 8px}p{line-height:1.5}.muted{color:var(--muted)}
+.controls{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+button{border:0;border-radius:10px;padding:11px 12px;font-weight:700;background:#2b4059;color:var(--ink);cursor:pointer}
+button.primary{background:var(--accent);color:#08221f}button:hover{filter:brightness(1.1)}
+.status{padding:11px;border-radius:10px;background:#102c2b;border:1px solid #28645d;color:#bff7ed}
+.readout{display:flex;justify-content:space-between;gap:10px;color:var(--muted);font-size:13px}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.legend{display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:13px}
+.legend span{display:flex;align-items:center;gap:8px;color:#d5e0ee}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block}
+.note{font-size:13px;color:var(--muted);border-top:1px solid #35475f;padding-top:12px}
+.steps{margin:0;padding-left:19px;color:#d5e0ee;line-height:1.55;font-size:13px}
+footer{max-width:1200px;margin:0 auto;padding:0 18px 24px;color:var(--muted);font-size:12px}
+@media(max-width:850px){main{grid-template-columns:1fr}#stage{height:440px}}
+</style>
+</head>
+<body>
+<header>
+<h1>3D Virtual Simple Electric Motor</h1>
+<p>Interactive learning model · Rotate, zoom, start the motor and inspect its parts</p>
+</header>
+<main>
+<section class="viewer">
+ <div id="stage">
+  <div class="hint">Drag to rotate · Scroll/pinch to zoom · Tap Start to run</div>
+ </div>
+</section>
+<aside class="panel">
+ <div>
+  <h2>Motor controls</h2>
+  <div class="controls">
+   <button class="primary" id="start">▶ Start</button>
+   <button id="pause">Ⅱ Pause</button>
+   <button id="reset">↺ Reset</button>
+   <button id="labels">Hide labels</button>
+  </div>
+ </div>
+ <div class="status" id="status">● Motor stopped</div>
+ <div>
+  <div class="readout"><span>Rotation speed</span><strong id="speedText">1.0×</strong></div>
+  <input id="speed" type="range" min=".2" max="2.5" value="1" step=".1">
+ </div>
+ <div>
+  <h2>Parts in the model</h2>
+  <div class="legend">
+   <span><i class="dot" style="background:#c87536"></i>Copper coil</span>
+   <span><i class="dot" style="background:#d94b55"></i>North pole</span>
+   <span><i class="dot" style="background:#477ed5"></i>South pole</span>
+   <span><i class="dot" style="background:#e7c76d"></i>Battery</span>
+   <span><i class="dot" style="background:#aab5c2"></i>Metal contacts</span>
+  </div>
+ </div>
+ <div>
+  <h2>How it works</h2>
+  <ol class="steps">
+   <li>The battery supplies electric current to the coil.</li>
+   <li>The coil sits in the magnetic field between the poles.</li>
+   <li>Magnetic forces act on opposite sides of the current-carrying coil, producing a turning effect (torque).</li>
+   <li>The split-ring commutator reverses the coil current every half-turn, helping it continue rotating in the same direction.</li>
+  </ol>
+ </div>
+ <div class="note"><strong>Science note:</strong> This is a simple DC motor model. Its rotation is mainly explained by the motor effect (force on a current-carrying conductor in a magnetic field). Electromagnetic induction is the related generator effect, where changing magnetic flux induces an emf.</div>
+</aside>
+</main>
+<footer>Educational 3D illustration; dimensions and rotation are simplified, not a measured engineering model. Use a desktop browser for the best experience.</footer>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import {OrbitControls} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js';
+const stage=document.getElementById('stage');
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x111c2a);
+const camera=new THREE.PerspectiveCamera(42,stage.clientWidth/stage.clientHeight,.1,100);
+camera.position.set(7,6,9);
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(stage.clientWidth,stage.clientHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;stage.appendChild(renderer.domElement);
+const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.target.set(0,1.2,0);
+scene.add(new THREE.HemisphereLight(0xbfdcff,0x34404d,2));
+const key=new THREE.DirectionalLight(0xffffff,3);key.position.set(5,9,6);key.castShadow=true;scene.add(key);
+const fill=new THREE.PointLight(0x54aaff,45,18);fill.position.set(-4,4,-4);scene.add(fill);
+const mat=(color,metalness=0,roughness=.5)=>new THREE.MeshStandardMaterial({color,metalness,roughness});
+const wood=mat(0x9b7952),dark=mat(0x242d38,.65),copper=mat(0xc87536,.72,.28),red=mat(0xd94b55,.3),blue=mat(0x477ed5,.3),gold=mat(0xe7c76d,.55),silver=mat(0xb9c5d1,.75,.25),black=mat(0x11151b,.3);
+function box(w,h,d,m,x,y,z,parent=scene){let o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
+function cyl(r1,r2,len,m,x,y,z,rotX=0,rotZ=0,parent=scene){let o=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,len,32),m);o.position.set(x,y,z);o.rotation.x=rotX;o.rotation.z=rotZ;o.castShadow=true;parent.add(o);return o}
+function line(points,color=0x202830,r=.035){let curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)));let o=new THREE.Mesh(new THREE.TubeGeometry(curve,64,r,8,false),mat(color,.25,.35));scene.add(o);return o}
+function label(text,pos,color='#fff'){let c=document.createElement('canvas'),ctx=c.getContext('2d');ctx.font='bold 44px Arial';let width=ctx.measureText(text).width;c.width=width+32;c.height=68;ctx.font='bold 44px Arial';ctx.fillStyle='rgba(9,18,29,.88)';ctx.roundRect(0,0,c.width,c.height,12);ctx.fill();ctx.fillStyle=color;ctx.fillText(text,16,49);let tex=new THREE.CanvasTexture(c);let s=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthTest:false}));s.scale.set(c.width/170,c.height/170,1);s.position.set(...pos);scene.add(s);labels.push(s)}
+const labels=[];
+// Base board
+box(8,.28,5,wood,0,.05,0);
+box(8.05,.07,5.05,dark,0,-.13,0);
+// Magnet blocks facing the coil across x-axis
+box(.8,1.45,1.05,red,-1.55,1.25,0);
+box(.8,1.45,1.05,blue,1.55,1.25,0);
+box(.12,1.45,1.08,silver,-1.08,1.25,0);
+box(.12,1.45,1.08,silver,1.08,1.25,0);
+// N/S markings
+function textSprite(t,color,pos){let c=document.createElement('canvas');c.width=128;c.height=128;let x=c.getContext('2d');x.fillStyle=color;x.font='bold 90px Arial';x.textAlign='center';x.textBaseline='middle';x.fillText(t,64,64);let s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),transparent:true}));s.scale.set(.48,.48,1);s.position.set(...pos);scene.add(s)}
+textSprite('N','#fff',[-1.55,1.25,.54]);textSprite('S','#fff',[1.55,1.25,.54]);
+// Rotor assembly rotates around vertical axis
+const rotor=new THREE.Group();rotor.position.set(0,1.35,0);scene.add(rotor);
+// rectangular copper coil, vertical plane roughly X-Y, depth in Z
+const coilPts=[[-.72,-.62,0],[.72,-.62,0],[.72,.62,0],[-.72,.62,0],[-.72,-.62,0]].map(p=>new THREE.Vector3(...p));
+const coilCurve=new THREE.CatmullRomCurve3(coilPts);const coil=new THREE.Mesh(new THREE.TubeGeometry(coilCurve,120,.055,12,false),copper);coil.castShadow=true;rotor.add(coil);
+// central axle and shaft
+cyl(.10,.10,2.3,silver,0,0,0,Math.PI/2,0,rotor);
+cyl(.18,.18,.24,gold,0,-.78,0,0,0,rotor);
+cyl(.18,.18,.24,gold,0,.78,0,0,0,rotor);
+// Commutator segments below coil
+box(.23,.17,.35,gold,-.15,-.91,0,rotor);box(.23,.17,.35,mat(0xb77d3d,.6),.15,-.91,0,rotor);
+// Brushes and supports
+box(.16,.22,.5,silver,-.42,.15,.55);box(.16,.22,.5,silver,.42,.15,.55);
+box(.12,.5,.12,dark,-.42,-.25,.55);box(.12,.5,.12,dark,.42,-.25,.55);
+// battery holder and two cells
+box(1.55,.48,2.15,dark,2.75,.38,1.25);
+cyl(.28,.28,1.55,gold,2.48,.72,1.25,Math.PI/2);
+cyl(.28,.28,1.55,silver,3.02,.72,1.25,Math.PI/2);
+cyl(.09,.09,.15,silver,2.48,1.53,1.25);
+cyl(.09,.09,.15,gold,3.02,1.53,1.25);
+// terminals
+box(.25,.12,.25,red,2.48,.68,.15);box(.25,.12,.25,black,3.02,.68,.15);
+// connecting wire paths from battery to brush points
+line([[2.48,.7,.15],[2.0,.55,-.2],[1.2,.45,-.65],[.5,.3,-.7],[-.42,.15,.55]],0xc94b4b,.035);
+line([[3.02,.7,.15],[3.5,.5,-.35],[2.8,.24,-1.0],[1.0,.18,-1.1],[.42,.15,.55]],0x242b35,.035);
+// wooden name plates
+box(2.2,.08,.48,mat(0xeee5d1),0,.23,-1.95);
+box(2.2,.08,.48,mat(0xeee5d1),0,.23,1.95);
+function makeTextPlane(text,x,y,z){let c=document.createElement('canvas');c.width=1024;c.height=180;let ctx=c.getContext('2d');ctx.fillStyle='#20242b';ctx.font='bold 100px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(text,512,90);let s=new THREE.Mesh(new THREE.PlaneGeometry(2.0,.35),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true}));s.rotation.x=-Math.PI/2;s.position.set(x,y,z);scene.add(s)}
+makeTextPlane('SIMPLE ELECTRIC MOTOR',0,.29,-1.95);makeTextPlane('MAGNETIC FIELD',0,.29,1.95);
+label('NORTH POLE',[-1.7,2.25,.2],'#ffb3b8');label('SOUTH POLE',[1.15,2.25,.2],'#b8d1ff');label('COPPER COIL',[0,2.45,.2],'#ffd0a6');label('BATTERY',[2.5,1.85,1.3],'#ffe7a8');label('COMMUTATOR',[0,.12,.8],'#f5df9b');
+// Floor
+let floor=new THREE.Mesh(new THREE.PlaneGeometry(200,200),mat(0x111a25));floor.rotation.x=-Math.PI/2;floor.position.y=-.18;floor.receiveShadow=true;scene.add(floor);
+let running=false,speed=1,angle=0,showLabels=true;
+const status=document.getElementById('status');
+document.getElementById('start').onclick=()=>{running=true;status.textContent='● Motor running';status.style.background='#102c2b'};
+document.getElementById('pause').onclick=()=>{running=false;status.textContent='Ⅱ Motor paused';status.style.background='#302818'};
+document.getElementById('reset').onclick=()=>{running=false;angle=0;rotor.rotation.y=0;status.textContent='● Motor stopped';status.style.background='#102c2b'};
+document.getElementById('labels').onclick=e=>{showLabels=!showLabels;labels.forEach(l=>l.visible=showLabels);e.target.textContent=showLabels?'Hide labels':'Show labels'};
+document.getElementById('speed').oninput=e=>{speed=+e.target.value;document.getElementById('speedText').textContent=speed.toFixed(1)+'×'};
+function animate(){requestAnimationFrame(animate);if(running){angle+=.025*speed;rotor.rotation.y=angle;}controls.update();renderer.render(scene,camera)}
+animate();
+new ResizeObserver(()=>{let w=stage.clientWidth,h=stage.clientHeight;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h)}).observe(stage);
+</script>
+</body>
+</html>
